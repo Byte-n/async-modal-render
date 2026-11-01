@@ -8,6 +8,7 @@
     "promise",
     "async",
     "await",
+    "react-native",
     "dialog",
     "popup",
     "promisify",
@@ -28,13 +29,29 @@
   "sideEffects": false,
   "exports": {
     ".": {
+      "react-native": {
+        "types": "./dist/rn/index.d.ts",
+        "import": "./dist/rn/index.js"
+      },
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.js"
+    },
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js",
+      "require": "./dist/core/index.js"
+    },
+    "./react-native": {
+      "types": "./dist/rn/index.d.ts",
+      "react-native": "./dist/rn/index.js",
+      "import": "./dist/rn/index.js",
+      "default": "./dist/rn/index.js"
     }
   },
   "main": "dist/index.js",
   "module": "dist/index.js",
+  "react-native": "dist/rn/index.js",
   "types": "dist/index.d.ts",
   "files": [
     "dist"
@@ -101,6 +118,11 @@
   "peerDependencies": {
     "react": ">=16.0.0",
     "react-dom": ">=16.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react-dom": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=14.0.0"

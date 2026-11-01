@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import React from 'react'
-import ElementsHolder from '../src/components/ElementsHolder'
-import type { ElementsHolderRef } from '../src/components/ElementsHolder'
+import ElementsHolder from '../src/core/components/ElementsHolder'
+import type { ElementsHolderRef } from '../src/core/components/ElementsHolder'
 import { page } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 

@@ -101,6 +101,7 @@ function AsyncModalWay() {
 - ⚛️ **React**：支持 React 16.8+
 - 🔧 **灵活**：兼容任何模态框组件库（Ant Design、Material-UI 等）
 - 🎬 **动画友好**：可选开启动画生命周期，保留组件自身的进场/退场动画
+- 📱 **React Native**：平台条件导出，Web 与 RN 复用同一套 core 能力
 
 ## 安装
 
@@ -119,6 +120,19 @@ yarn add async-modal-render
 ```bash
 pnpm add async-modal-render
 ```
+
+## 在 React Native 中使用
+
+包内按 `core / dom / rn` 分层：Metro 会通过 `react-native` 条件自动解析到 RN 入口，导入路径与 Web 一致。也可以显式使用 `async-modal-render/react-native` 或平台无关的 `async-modal-render/core`。
+
+```tsx
+import { AsyncModalRenderProvider, useAsyncModalRenderContext } from 'async-modal-render';
+```
+
+- 仅支持 `AsyncModalRenderProvider` + Hook / Context 用法；`asyncModalRender` 静态函数依赖 DOM 容器（`document`、`react-dom`），RN 不支持。
+- 弹窗组件建议使用 RN 的 `<Modal>`，Holder 在组件树内渲染即可；若弹窗是绝对定位的 `View`，需要自行接入 portal（如 `@gorhom/portal`）。
+- `animation` 选项的双帧调度使用全局 `requestAnimationFrame`，RN 同样可用；但 RN `<Modal visible={false}>` 会卸载原生视图，退场动画仍需弹窗组件在隐藏时保留内容。
+- `react-dom` 在 RN 场景为可选 peer 依赖，不会被打包进 RN 产物。
 
 ## 示例
 

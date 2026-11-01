@@ -13,7 +13,22 @@ describe('entrypoints', () => {
   })
 
   it('types.ts 应可被运行时导入', async () => {
-    const mod = await import('../src/types')
+    const mod = await import('../src/core/types')
     expect(mod).toBeTruthy()
+  })
+
+  it('core 入口只暴露平台无关能力', async () => {
+    const core = await import('../src/core')
+    expect(core.asyncModalRender).toBeUndefined()
+    expect(core.useAsyncModalRender).toBeTypeOf('function')
+    expect(core.AsyncModalRenderProvider).toBeTruthy()
+    expect(core.useAsyncModalRenderContext).toBeTypeOf('function')
+    expect(core.AsyncModalRenderCancelError).toBeTypeOf('function')
+  })
+
+  it('react-native 入口与 core 一致', async () => {
+    const [rn, core] = await Promise.all([import('../src/rn'), import('../src/core')])
+    expect(Object.keys(rn).sort()).toEqual(Object.keys(core).sort())
+    expect(rn.asyncModalRender).toBeUndefined()
   })
 })

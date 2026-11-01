@@ -19,7 +19,7 @@ export default defineConfig({
     coverage: {
       enabled: true,
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['**/demo/**/*', 'src/index.ts', 'src/types.ts']
+      exclude: ['**/demo/**/*', 'src/**/index.ts', 'src/**/types.ts']
     },
   },
 });

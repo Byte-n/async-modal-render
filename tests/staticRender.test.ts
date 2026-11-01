@@ -33,7 +33,7 @@ vi.mock('react-dom/client', () => ({
   },
 }))
 
-import { staticRender } from '../src/utils/staticRender'
+import { staticRender } from '../src/dom/staticRender'
 
 describe('staticRender', () => {
   beforeEach(() => {

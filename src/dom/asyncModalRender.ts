@@ -1,7 +1,7 @@
 import React from 'react';
-import type { AsyncModalProps, ComputeAsyncModalProps, QuietType } from './types';
-import { asyncModalRenderImp } from './utils/asyncModalRenderImp';
-import { staticRender } from './utils/staticRender';
+import type { AsyncModalProps, ComputeAsyncModalProps, QuietType } from '../core/types';
+import { asyncModalRenderImp } from '../core/utils/asyncModalRenderImp';
+import { staticRender } from './staticRender';
 
 /**
  * 直接将组件渲染到 container 元素下

@@ -4,7 +4,7 @@ import { render } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
 import type { AsyncModalProps } from '../src';
 import { AsyncModalRenderProvider, useAsyncModalRender, useAsyncModalRenderContext } from '../src';
-import ElementsHolder from '../src/components/ElementsHolder';
+import ElementsHolder from '../src/core/components/ElementsHolder';
 
 interface AnimatedModalProps extends AsyncModalProps {
   title: string;
