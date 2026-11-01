@@ -1,4 +1,4 @@
-import type { ComponentType, ReactElement } from 'react';
+import type { ComponentType, ReactElement, ReactNode } from 'react';
 import type { ReturnType } from './utils/asyncModalRenderImp';
 
 /**
@@ -40,9 +40,10 @@ export type AsyncModalRenderOptions<D, Quiet extends QuietType = undefined> = {
    */
   persistent?: string;
   /**
-   * persistent 时控制弹窗展示/隐藏的 prop key
+   * 控制弹窗展示/隐藏的 prop key
    * 必须是组件 props 中类型为 boolean 的字段名
-   * 配合 persistent 使用，用于控制持久化弹窗的显隐
+   * 配合 persistent 使用时控制持久化弹窗的显隐；
+   * 开启 animation 时，库会接管该字段：先隐藏挂载再显示，关闭时隐藏并延迟到下一次打开同组件或宿主卸载时销毁
    */
   openField?: ExtractBooleanKeys<D>;
   /**
@@ -193,6 +194,31 @@ export interface UseAsyncModalRenderReturn {
   renderQuietFactory: AsyncModalRenderQuietFactory;
   /** 持久化渲染工厂函数 */
   renderPersistentFactory: AsyncModalRenderPersistentFactory;
+}
+
+/**
+ * 渲染配置
+ */
+export interface AsyncModalRenderConfig {
+  /**
+   * 开启显隐生命周期以保留弹窗的进场/退场动画
+   *
+   * 开启后，传入 openField 的弹窗会：
+   * - 先以隐藏状态挂载，下一帧再显示（进场）
+   * - 关闭时仅隐藏而不立即卸载（退场）
+   * - 在下一次打开同一组件或宿主卸载时销毁（默认保持每次全新状态，persistent 模式除外）
+   *
+   * 组件需要在 openField=false 时保留自身 DOM，否则退场动画仍然无法播放。
+   * 默认为 false，保持原有的“关闭即卸载”行为。
+   */
+  animation?: boolean;
+}
+
+/**
+ * AsyncModalRenderProvider 的 Props
+ */
+export interface AsyncModalRenderProviderProps extends AsyncModalRenderConfig {
+  children: ReactNode;
 }
 
 /**

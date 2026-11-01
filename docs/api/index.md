@@ -45,8 +45,14 @@ function asyncModalRender<D extends AsyncModalProps, Quiet extends boolean>(
 在组件内使用的 Hook，返回弹窗渲染相关的方法和元素。
 
 ```typescript
-function useAsyncModalRender(): UseAsyncModalRenderReturn
+function useAsyncModalRender(config?: AsyncModalRenderConfig): UseAsyncModalRenderReturn
 ```
+
+**参数：**
+
+| 参数 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| config.animation | `boolean` | `false` | 开启显隐生命周期以保留弹窗进场/退场动画，详见下方 animation 章节 |
 
 **返回值 `UseAsyncModalRenderReturn`：**
 
@@ -106,9 +112,10 @@ type AsyncModalRenderOptions<D, Quiet extends boolean> = {
    */
   persistent?: string;
   /**
-   * persistent 时控制弹窗展示/隐藏的 prop key
+   * 控制弹窗展示/隐藏的 prop key
    * 必须是组件 props 中类型为 boolean 的字段名
-   * 配合 persistent 使用，用于控制持久化弹窗的显隐
+   * 配合 persistent 使用时控制持久化弹窗的显隐；
+   * 开启 animation 时，库会接管该字段：先隐藏挂载再显示，关闭时隐藏并延迟到下一次打开同组件或宿主卸载时销毁
    */
   openField?: ExtractBooleanKeys<D>;
   /**
@@ -119,6 +126,43 @@ type AsyncModalRenderOptions<D, Quiet extends boolean> = {
   quiet?: Quiet;
 }
 ```
+
+---
+
+### animation 动画生命周期
+
+`animation` 是 Hook / Provider 级别的开关（默认 `false`），用于保留弹窗组件自身的进场 / 退场动画。
+
+```typescript
+interface AsyncModalRenderConfig {
+  animation?: boolean;
+}
+```
+
+```tsx
+// Hook
+const { render, holder } = useAsyncModalRender({ animation: true });
+
+// Context
+<AsyncModalRenderProvider animation>
+  <App />
+</AsyncModalRenderProvider>
+```
+
+开启后，传入 `openField` 的弹窗会走显隐生命周期：
+
+1. 先以 `openField=false` 挂载，下一帧再置为 `true`（进场动画）。
+2. 关闭时仅将 `openField` 置为 `false`，实例保留，Promise 立即结算（退场动画）。
+3. 下一次打开同一组件、或 holder / Provider 卸载时销毁该隐藏实例，保持每次打开都是全新状态。
+4. `persistent` 模式下隐藏实例会被复用，内部状态保留。
+
+```tsx
+await render(FormModal, { title: '编辑' }, { openField: 'open' });
+```
+
+**组件要求：** `openField` 指定的字段必须是 `boolean`，且组件在 `openField=false` 时需要保留自身 DOM（例如通过 `display: none` 或 motion 组件处理退场），否则退场动画仍然无法播放。
+
+**边界：** 未传 `openField` 时行为不变，关闭即卸载；`asyncModalRender` 静态函数暂不支持该开关。
 
 ---
 
@@ -216,8 +260,15 @@ interface AsyncModalDestroyOptions {
 提供 `asyncModalRender` 上下文的 Provider 组件。
 
 ```typescript
-function AsyncModalRenderProvider({ children }: { children: React.ReactNode }): React.ReactElement
+function AsyncModalRenderProvider(props: AsyncModalRenderProviderProps): React.ReactElement
+
+interface AsyncModalRenderProviderProps {
+  children: React.ReactNode;
+  animation?: boolean;
+}
 ```
+
+`animation` 为 Provider 级别的动画生命周期开关，作用于 Provider 内所有通过 `useAsyncModalRenderContext` 发起的渲染。详见 [animation 动画生命周期](#animation-动画生命周期)。
 
 ---
 

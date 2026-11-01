@@ -97,6 +97,34 @@ async function publishArticle() {
 }
 ```
 
+## 保留弹窗动画
+
+默认情况下，关闭弹窗会立即卸载，组件自身的退场动画会被打断。开启 `animation` 后，库会接管 `openField` 的显隐：
+
+```tsx ｜ pure
+// Hook 模式
+const { render, holder } = useAsyncModalRender({ animation: true });
+
+await render(FormModal, { title: '编辑' }, { openField: 'open' });
+```
+
+```tsx ｜ pure
+// Context 模式，对整个 Provider 生效
+<AsyncModalRenderProvider animation>
+  <App />
+</AsyncModalRenderProvider>
+```
+
+工作方式：
+
+1. 先以 `open: false` 挂载，下一帧再显示，让组件播放进场动画。
+2. 关闭时只隐藏，不立即卸载，退场动画可以完整播放；Promise 仍会立即结算。
+3. 下一次打开同一组件、或 holder / Provider 卸载时销毁隐藏实例，因此默认仍是每次全新状态；`persistent` 模式下则复用实例并保留状态。
+
+**组件要求：** 显隐字段必须是 `boolean`，并且组件在 `open=false` 时保留自身 DOM（如 `display: none` 或由 motion 组件管理退场）。如果组件在 `open=false` 时直接 `return null`，库无法强行保留退场动画。
+
+`asyncModalRender` 静态函数暂不支持该开关。
+
 ## 多步骤交互
 
 利用 async/await 的特性，可以轻松实现多步骤交互：

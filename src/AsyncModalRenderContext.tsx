@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
-import { AsyncModalContext, UseAsyncModalRenderReturn } from './types';
+import { AsyncModalContext, AsyncModalRenderProviderProps, UseAsyncModalRenderReturn } from './types';
 import { useAsyncModalRender } from './useAsyncModalRender';
 
 const DEFAULT_FUNC = () => {
@@ -20,9 +20,10 @@ export const AsyncModalRenderContext = React.createContext<Omit<UseAsyncModalRen
  * AsyncModalRenderProvider 组件
  * 为子组件提供 useAsyncModalRenderContext 的上下文环境
  *
- * @param children 子组件
+ * @param props.children 子组件
+ * @param props.animation 开启显隐生命周期以保留弹窗进场/退场动画
  */
-export const AsyncModalRenderProvider = memo(({ children }: { children: React.ReactNode }) => {
+export const AsyncModalRenderProvider = memo(({ children, animation }: AsyncModalRenderProviderProps) => {
   const {
     render,
     renderFactory,
@@ -32,7 +33,7 @@ export const AsyncModalRenderProvider = memo(({ children }: { children: React.Re
     renderPersistent,
     renderQuietFactory,
     renderQuiet,
-  } = useAsyncModalRender();
+  } = useAsyncModalRender({ animation });
   const value = useMemo(
     () => ({
       render,

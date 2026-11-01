@@ -100,6 +100,7 @@ function AsyncModalWay() {
 - 📦 **TypeScript**：完整的 TypeScript 支持
 - ⚛️ **React**：支持 React 16.8+
 - 🔧 **灵活**：兼容任何模态框组件库（Ant Design、Material-UI 等）
+- 🎬 **动画友好**：可选开启动画生命周期，保留组件自身的进场/退场动画
 
 ## 安装
 

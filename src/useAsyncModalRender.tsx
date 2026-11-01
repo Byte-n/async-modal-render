@@ -1,8 +1,9 @@
 import React, { useCallback, useMemo } from 'react';
-import ElementsHolder, { ElementsHolderRef } from './components/ElementsHolder';
+import ElementsHolder, { ElementsHolderRef, PatchElementHandle } from './components/ElementsHolder';
 import {
   AsyncModalDestroyOptions,
   AsyncModalRender,
+  AsyncModalRenderConfig,
   AsyncModalRenderFactory,
   AsyncModalRenderPersistent,
   AsyncModalRenderPersistentFactory,
@@ -16,50 +17,67 @@ import { PersistentComponentConflictError } from './utils/PersistentComponentCon
  * useAsyncModalRender Hook
  * 提供在组件中渲染异步弹窗的能力
  *
+ * @param config 渲染配置
  * @returns {UseAsyncModalRenderReturn} 返回包含 render, destroy 等方法的对象
  */
-export function useAsyncModalRender() {
+export function useAsyncModalRender(config?: AsyncModalRenderConfig) {
+  const animation = config?.animation === true;
+
   // hook 的挂载方式，依靠 ElementsHolder
   const holderRef = React.useRef<ElementsHolderRef>(null);
   const holder = useMemo(() => <ElementsHolder key="component-holder" ref={holderRef} />, []);
 
   // render 链接统一的实现 asyncModalImp
-  const render = useCallback<AsyncModalRender>((Comp, props, options) => {
-    const { persistent, openField, quiet } = options ?? {};
+  const render = useCallback<AsyncModalRender>(
+    (Comp, props, options) => {
+      const { persistent, openField, quiet } = options ?? {};
 
-    const realProps = props ?? ({} as any);
+      const realProps = props ?? ({} as any);
+      const manageOpen = animation && openField !== undefined;
 
-    const isPersistent = persistent && openField;
-    if (isPersistent) {
-      // @ts-ignore
-      realProps[openField] = true;
-      const old = holderRef.current!.getElement(persistent);
-      if (old) {
-        if (old.component !== Comp) {
-          // 组件构造器不同会导致 React 状态丢失，抛出错误
-          const error = new PersistentComponentConflictError(persistent);
-          const rejectedPromise = Promise.reject(error);
-          return Object.assign(rejectedPromise, { destroyModal: () => {} });
+      const isPersistent = persistent && openField;
+      if (isPersistent) {
+        if (!manageOpen) {
+          // @ts-ignore
+          realProps[openField] = true;
+        }
+        const old = holderRef.current!.getElement(persistent);
+        if (old) {
+          if (old.component !== Comp) {
+            // 组件构造器不同会导致 React 状态丢失，抛出错误
+            const error = new PersistentComponentConflictError(persistent);
+            const rejectedPromise = Promise.reject(error);
+            return Object.assign(rejectedPromise, { destroyModal: () => {} });
+          }
         }
       }
-    }
 
-    const [dom, promise] = asyncModalRenderImp(Comp, realProps, {
-      onClose: () => {
-        if (isPersistent) {
-          // 如果是持久化模式，关闭时不移除元素，而是将 openField 设置为 false
-          const closedDom = React.cloneElement(dom, { [openField]: false });
-          holderRef.current!.patchElement(closedDom, Comp, persistent, openField);
-        } else {
-          // 只有非持久化模式才执行移除逻辑
-          closeFunc();
-        }
-      },
-      quiet,
-    });
-    const closeFunc = holderRef.current!.patchElement(dom, Comp, persistent, openField);
-    return Object.assign(promise, { destroyModal: closeFunc });
-  }, []);
+      let handle: PatchElementHandle | null = null;
+      const [dom, promise] = asyncModalRenderImp(Comp, realProps, {
+        onClose: () => {
+          if (manageOpen) {
+            // 动画模式：关闭仅隐藏，保留实例播放退场动画，下次打开同组件或宿主卸载时再销毁
+            handle?.hide();
+          } else if (isPersistent) {
+            // 如果是持久化模式，关闭时不移除元素，而是将 openField 设置为 false
+            const closedDom = React.cloneElement(dom, { [openField as any]: false });
+            holderRef.current!.patchElement(closedDom, Comp, persistent, openField);
+          } else {
+            // 非动画模式保持原有行为：关闭即卸载
+            handle?.destroy();
+          }
+        },
+        quiet,
+      });
+      handle = holderRef.current!.patchElement(dom, Comp, persistent, openField, {
+        manageOpen,
+        initialOpen: false,
+        autoOpen: true,
+      });
+      return Object.assign(promise, { destroyModal: handle.destroy });
+    },
+    [animation],
+  );
 
   /**
    * 销毁指定的持久化弹窗 或 全部 的持久化弹窗

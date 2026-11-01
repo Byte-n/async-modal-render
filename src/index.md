@@ -28,6 +28,12 @@
 
 <code src="./demo/persistent.tsx"></code>
 
+### 动画保留 - animation
+
+通过 Hook 或 Provider 的 `animation` 开关配合每次调用的 `openField`，可以保留组件自身的进场 / 退场动画。关闭时只隐藏不立即卸载，下一次打开同一组件时再回收隐藏实例，因此默认仍是全新状态。
+
+<code src="./demo/animation.tsx"></code>
+
 ### Props 转换
 
 默认的回调函数是 `onOk`、`onCancel`，这可能与现有的弹窗组件的回调不一致。这有两种处理方式：
