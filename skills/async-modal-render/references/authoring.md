@@ -1,9 +1,8 @@
----
-name: async-modal-component-guide
-description: "定义符合 async-modal-render 规范的弹窗组件最佳实践。当用户需要创建新的弹窗组件、编写弹窗组件代码、或将现有弹窗适配为 async-modal-render 可用的组件时触发。覆盖：(1) AsyncModalProps 接口规范 (2) 不同类型弹窗的 props 设计 (3) withAsyncModalPropsMapper 适配非标准组件 (4) 持久化弹窗的 open 控制"
----
+# 编写弹窗组件
 
-# 定义符合 async-modal-render 规范的弹窗组件
+适用：新建、改造弹窗组件，或把现有组件适配为 async-modal-render 可调用的组件；设计 `onOk`/`onCancel`、`openField`、`animation` 或持久化显隐。
+
+> 本文件是 `skills/async-modal-render/SKILL.md` 的 reference。调用弹窗请看 [calling.md](./calling.md)。
 
 ## 核心规范
 
@@ -20,8 +19,9 @@ interface MyModalProps extends AsyncModalProps {
 ```
 
 关键点：
+
 - `onOk` 的第一个参数类型决定了 `render()` 返回的 Promise resolve 类型
-- 需要持久化时，额外定义一个 `boolean` 类型的显隐控制 prop（如 `open`）
+- 需要持久化或 animation 显隐生命周期时，额外定义一个 `boolean` 类型的显隐控制 prop（如 `open`）
 
 ## 不符合规范的组件
 
@@ -108,6 +108,45 @@ const StepModal: FC<StepModalProps> = ({ open, onOk, onCancel }) => {
   )
 }
 ```
+
+## 动画生命周期（animation）
+
+调用方开启 `animation` 并传入 `openField` 后，库会接管该 boolean prop：先以 `false` 挂载、下一帧置为 `true`，关闭时置回 `false`。组件需要配合这组显隐语义：
+
+```tsx
+interface AnimatedModalProps extends AsyncModalProps {
+  open?: boolean;
+}
+
+const AnimatedModal: FC<AnimatedModalProps> = ({ open = true, onOk, onCancel }) => (
+  <div
+    style={{
+      opacity: open ? 1 : 0,
+      visibility: open ? 'visible' : 'hidden',
+      transition: 'opacity .3s ease, visibility .3s ease',
+    }}
+  >
+    {/* ... */}
+  </div>
+);
+```
+
+要求：
+
+- `open=false` 时必须保留 DOM（`display: none`、`visibility: hidden` 或 motion 组件的退场状态），不能直接 `return null`，否则退场动画无法播放。
+- 关闭时组件**不会卸载**，`useEffect` 的卸载 cleanup 要等实例真正销毁（下次打开同组件或宿主卸载）才执行。不要把定时器、订阅、请求等资源的释放只写在卸载 cleanup 里。
+- 资源清理应在 `open` 变为 `false` 时执行：
+
+```tsx
+useEffect(() => {
+  if (!open) {
+    // 清理定时器、订阅、请求等
+  }
+}, [open]);
+```
+
+- 组件引用必须稳定（模块顶层定义），否则库无法识别“下一次打开的是同一个组件”，隐藏实例不会被回收。
+- `persistent` + `animation` 时隐藏实例会被复用、状态保留；非持久化则在下次打开同组件时整体重建。
 
 ## 设计要点
 

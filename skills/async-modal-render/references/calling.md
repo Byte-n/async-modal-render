@@ -1,18 +1,17 @@
----
-name: async-modal-render-best-practices
-description: "async-modal-render 库使用指南。TRIGGER when: code imports 'async-modal-render'; code uses useAsyncModalRenderContext, useAsyncModalRender, asyncModalRender, renderQuiet, renderPersistent, renderFactory, withAsyncModalPropsMapper; user asks to call/open/invoke a modal or dialog component asynchronously; user asks about render vs renderQuiet vs renderPersistent. SKIP: creating modal component internals (use async-modal-component-guide instead)."
----
+# 调用弹窗
 
-# async-modal-render 使用指南
+适用：在组件、事件回调或工具函数中调用、打开、管理弹窗、弹层、抽屉、对话框等浮层组件。
+
+> 本文件是 `skills/async-modal-render/SKILL.md` 的 reference。编写或改造弹窗组件请看 [authoring.md](./authoring.md)。
 
 以 Promise 方式调用弹窗组件，`onOk` resolve、`onCancel` reject。
 
 **CRITICAL**: 必须严格按照「决策流程」决定最终的调用模型、渲染方法、以及是否在当前调用点处理取消异常：
 
 1. 选择模式；
-2. 适配组件 props;
+2. 适配组件 props；
 3. 选择渲染方法；
-4. 判断是否需要处理用户取消
+4. 判断是否需要处理用户取消。
 
 ## 决策流程
 
@@ -67,7 +66,7 @@ const AdaptedModal = withAsyncModalPropsMapper(OriginalModal, ['onConfirm', 'onC
 使用 Context / Hook 模式时有对应的函数：`render`、`renderQuiet`、`renderPersistent`、`renderFactory`、`renderQuietFactory`、
 `renderPersistentFactory`
 
-### 第四部：判断是否需要处理用户取消
+### 第四步：判断是否需要处理用户取消
 
 **CRITICAL：满足下列所有条件时，则不需要处理用户取消的情况（即使需要获取返回结果也禁止使用 try-catch）：**
 
@@ -75,7 +74,6 @@ const AdaptedModal = withAsyncModalPropsMapper(OriginalModal, ['onConfirm', 'onC
 - 用户点击取消后不会影响业务流程
 - 用户点击取消后不需要重置数据、状态
 - 用户点击取消后不需要特殊处理
-
 
 例如：‘使用 ITextModal 获取用户输入’ 的情况则不需要处理用户取消。
 
@@ -177,6 +175,32 @@ const result = await factory(); // 每次调用打开一个新弹窗
 factory.destroyModal(); // 销毁该工厂产生的所有实例
 ```
 
+#### animation 动画生命周期（Hook / Provider 级）
+
+`animation` 是 `useAsyncModalRender({ animation: true })` / `<AsyncModalRenderProvider animation>` 的开关，不是单次调用的选项；Static 模式（`asyncModalRender`）不支持。
+
+开启后，调用时**必须传 `openField`**（组件中控制显隐的 boolean prop）才会进入显隐生命周期：
+
+1. 先以 `openField=false` 挂载，下一帧再置为 `true`（进场动画）。
+2. 关闭时只把该字段置为 `false`，**Promise 立即结算**，实例保留播放退场动画。
+3. 非持久化：下一次渲染**同一个组件引用**时，旧隐藏实例才会被销毁，因此每次打开都是全新状态。
+4. `persistent`：按 key 复用隐藏实例并保留状态，需用 `destroy({ persistent })` 销毁。
+
+```ts
+const { render } = useAsyncModalRender({ animation: true });
+
+// openField 由库接管，不要手动维护 open
+await render(AnimatedModal, { title: '编辑' }, { openField: 'open' });
+```
+
+**关键约束：**
+
+- 组件在 `openField=false` 时必须保留自身 DOM（如 `display: none` 或 motion 组件），不能直接 `return null`，否则退场动画无法播放。
+- “同一个组件”按**引用相等**判断：组件和 `withAsyncModalPropsMapper` 的结果都必须在模块顶层定义，禁止在每次调用时内联创建包装组件，否则旧隐藏实例不会被回收。
+- 组件中依赖卸载的 effect cleanup **关闭时不会执行**（实例仍挂载）。资源清理应写在 `useEffect(() => { if (!open) { ... } }, [open])`，或显式调用 `destroyModal()`。
+- 未传 `openField` 时，即使开启了 `animation` 也保持“关闭即卸载”。
+- `animation` + `persistent` 时，关闭后的 `destroyModal()` 是空操作，只能用 `destroy({ persistent })`。
+
 ### AsyncModalProps
 
 弹窗组件的标准接口。`onOk` resolve Promise，`onCancel` reject Promise（quiet 模式下 resolve undefined）。
@@ -192,7 +216,7 @@ interface AsyncModalProps {
 
 传入 props 时，`onOk` 和 `onCancel` 自动变为可选（由 `ComputeAsyncModalProps<D>` 类型处理），只需传业务 props。
 
-### 适配已有弹窗 / 调用不符合 AsyncModalProps 类型的弹窗 / withAsyncModalPropsMapper
+### 适配已有弹窗 / withAsyncModalPropsMapper
 
 将非标准 props 的组件适配为符合 `AsyncModalProps` 的组件。内部有缓存，相同组件+相同映射返回同一引用。
 
@@ -213,7 +237,8 @@ const Adapted = withAsyncModalPropsMapper(MyModal, ['onSubmit', 'onClose']);
 
 ## 最佳实践（CRITICAL）
 
-- **弹窗适配**：`withAsyncModalPropsMapper` 在模块顶层调用，不要在组件内部调用（persistent 模式要求引用稳定）
+- **弹窗适配**：`withAsyncModalPropsMapper` 在模块顶层调用，不要在组件内部调用（persistent / animation 模式要求引用稳定）
 - **持久化**：同一 `persistent` key 必须对应同一组件引用，否则抛出 `PersistentComponentConflictError`
-- **`render`/`renderQuiet` 方法**：**不会**自动管理弹窗的可见性，调用时**必须**在 props 中手动传递可见性字段（如 `open: true`），否则弹窗不会显示
+- **`render`/`renderQuiet` 方法**：未开启 `animation` 或未传 `openField` 时，**不会**自动管理弹窗的可见性，调用时**必须**在 props 中手动传递可见性字段（如 `open: true`），否则弹窗不会显示
 - **持久化 `renderPersistent` 方法**：必须通过 `openField` 参数指定组件中控制显示/隐藏的字段名称，并在 props 中传递相应的持久化状态
+- **`animation` 模式**：每次调用必须传 `openField`，由库接管该字段；组件引用必须稳定（模块顶层定义），并确保 `open=false` 时保留 DOM；资源清理绑定 `open` 变化而不是卸载 cleanup；persistent 实例的销毁只能用 `destroy({ persistent })`
